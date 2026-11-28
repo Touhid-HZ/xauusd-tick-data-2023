@@ -1,0 +1,83 @@
+{
+ "file": "XAUUSD_2023_w01.csv.gz",
+ "instrument": "XAUUSD",
+ "week_index": 1,
+ "date_from": "2023-01-01",
+ "date_to_exclusive": "2023-01-08",
+ "rows": 792102,
+ "compressed_bytes": 6034089,
+ "first_tick_utc": "2023-01-02 23:00:04.270",
+ "last_tick_utc": "2023-01-06 21:59:54.806",
+ "trading_days": 5,
+ "price_high": 1869.94,
+ "price_low": 1824.091,
+ "days": [
+  {
+   "date": "2023-01-02",
+   "ticks": 4650,
+   "first_tick": "2023-01-02 23:00:04.270",
+   "last_tick": "2023-01-02 23:59:58.523",
+   "open": 1827.8,
+   "high": 1830.895,
+   "low": 1824.091,
+   "close": 1829.47,
+   "ask_volume_m": 1.00281,
+   "bid_volume_m": 1.65056,
+   "avg_spread": 1.2359
+  },
+  {
+   "date": "2023-01-03",
+   "ticks": 206215,
+   "first_tick": "2023-01-03 00:00:00.720",
+   "last_tick": "2023-01-03 23:59:59.803",
+   "open": 1829.46,
+   "high": 1850.024,
+   "low": 1826.86,
+   "close": 1836.516,
+   "ask_volume_m": 37.38992,
+   "bid_volume_m": 40.38015,
+   "avg_spread": 0.3347
+  },
+  {
+   "date": "2023-01-04",
+   "ticks": 207117,
+   "first_tick": "2023-01-04 00:00:00.809",
+   "last_tick": "2023-01-04 23:59:57.447",
+   "open": 1836.536,
+   "high": 1865.19,
+   "low": 1836.222,
+   "close": 1854.836,
+   "ask_volume_m": 40.15667,
+   "bid_volume_m": 44.55233,
+   "avg_spread": 0.3401
+  },
+  {
+   "date": "2023-01-05",
+   "ticks": 188698,
+   "first_tick": "2023-01-05 00:00:00.103",
+   "last_tick": "2023-01-05 23:59:57.805",
+   "open": 1854.81,
+   "high": 1859.035,
+   "low": 1825.159,
+   "close": 1832.905,
+   "ask_volume_m": 39.11593,
+   "bid_volume_m": 38.37764,
+   "avg_spread": 0.3373
+  },
+  {
+   "date": "2023-01-06",
+   "ticks": 185422,
+   "first_tick": "2023-01-06 00:00:00.641",
+   "last_tick": "2023-01-06 21:59:54.806",
+   "open": 1832.89,
+   "high": 1869.94,
+   "low": 1831.357,
+   "close": 1865.925,
+   "ask_volume_m": 33.09763,
+   "bid_volume_m": 41.14455,
+   "avg_spread": 0.3432
+  }
+ ],
+ "source": "Dukascopy Bank SA public data feed (bi5, decoded)",
+ "schema": "timestamp,ask,bid,ask_volume,bid_volume (UTC, ms)"
+}

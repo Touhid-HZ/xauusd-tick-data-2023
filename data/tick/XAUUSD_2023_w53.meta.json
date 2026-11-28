@@ -1,0 +1,17 @@
+{
+ "file": "XAUUSD_2023_w53.csv.gz",
+ "instrument": "XAUUSD",
+ "week_index": 53,
+ "date_from": "2023-12-31",
+ "date_to_exclusive": "2024-01-01",
+ "rows": 0,
+ "compressed_bytes": 83,
+ "first_tick_utc": null,
+ "last_tick_utc": null,
+ "trading_days": 0,
+ "price_high": null,
+ "price_low": null,
+ "days": [],
+ "source": "Dukascopy Bank SA public data feed (bi5, decoded)",
+ "schema": "timestamp,ask,bid,ask_volume,bid_volume (UTC, ms)"
+}
