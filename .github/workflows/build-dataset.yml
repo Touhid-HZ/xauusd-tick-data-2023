@@ -28,10 +28,13 @@ jobs:
       - name: Download all 53 weeks (WAF-aware, resumable)
         run: bash scripts/run_passes_ci.sh
 
-      - name: Build daily OHLCV + DATA_STATUS.json
+      - name: Build daily OHLCV + DATA_STATUS.json + chart
         run: |
           python3 scripts/build_daily_ohlcv.py
           python3 scripts/make_chart.py
+
+      - name: Render README + llms.txt + CITATION.cff from computed stats
+        run: python3 scripts/render_readme_2023.py
 
       - name: Verify every row of every file
         run: python3 scripts/verify_data.py
@@ -90,7 +93,7 @@ jobs:
         run: |
           git config user.name "Touhid-HZ"
           git config user.email "tjrgame97@users.noreply.github.com"
-          git add data/ DATA_STATUS.json charts/
+          git add data DATA_STATUS.json charts README.md llms.txt CITATION.cff
           git commit -m "data: complete 2023 tick dataset (53 weeks, daily OHLCV, chart)" || echo "nothing to commit"
           git push
 
@@ -99,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ZIP="XAUUSD_tick_data_2023-01-01_2023-12-31.zip"
-          zip -q -r "$ZIP" data DATA_STATUS.json data_dictionary.md
+          zip -q -r "$ZIP" data DATA_STATUS.json data_dictionary.md README.md llms.txt CITATION.cff
           ls -la "$ZIP"
           gh release create v2023.0 \
             --title "XAUUSD tick data 2023 — complete year (one-click zip)" \
