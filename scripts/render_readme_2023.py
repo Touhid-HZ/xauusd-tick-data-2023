@@ -27,14 +27,16 @@ for m in metas:
 dates = sorted(days)
 
 TOTAL = sum(m["rows"] for m in metas)
-LO = min(m["price_low"] for m in metas)
-HI = max(m["price_high"] for m in metas)
+LO = min(m["price_low"] for m in metas if m["price_low"] is not None)
+HI = max(m["price_high"] for m in metas if m["price_high"] is not None)
 SIZES = [m["compressed_bytes"] for m in metas]
 TOTAL_MB = sum(SIZES) / 1e6
 WEEKS = len(metas)
 WEEKDAYS = sum(1 for d in dates if dt.date.fromisoformat(d).weekday() < 5)
 SUNDAYS = sum(1 for d in dates if dt.date.fromisoformat(d).weekday() == 6)
-FIRST, LAST = metas[0]["first_tick_utc"], metas[-1]["last_tick_utc"]
+NONEMPTY = [m for m in metas if m["rows"] > 0]
+FIRST, LAST = NONEMPTY[0]["first_tick_utc"], NONEMPTY[-1]["last_tick_utc"]
+W53_EMPTY = metas[-1]["rows"] == 0
 AVG_SPREAD = sum(days[d]["avg_spread"] * days[d]["ticks"] for d in dates) / TOTAL
 BD = max(days.values(), key=lambda x: x["ticks"])
 BW = max(metas, key=lambda m: m["rows"])
@@ -79,7 +81,16 @@ MONTH_TABLE = "\n".join(
     f"| {mo} | {dd} | {tt:,} | {h:,.2f} | {l:,.2f} | {sp:.2f} |"
     for mo, dd, tt, h, l, sp in MONTH_ROWS)
 ZERO_STR = ", ".join(ZERO) if ZERO else "none"
-FIRST_TICK_NOTE = ("**" + FIRST + "**" if FIRST else "")
+
+W53_LINE = ("← final week: 2023-12-31 (header-only, 0 ticks — no session that "
+            "Sunday; the 2024 session opened Jan 1 23:00 UTC)" if W53_EMPTY
+            else "← final (1-day) week: 2023-12-31")
+W53_FACT = (f"- 2023-12-31 (Sunday) saw no trading session — the last ticks of 2023 "
+            f"are on {dates[-1]}, and the 2024 session opened January 1 23:00 UTC "
+            f"(see the 2024 companion repository)." if W53_EMPTY else "")
+W53_TAIL = (" — header-only, 0 ticks (no New Year Eve session)"
+            " " if False else " — header-only, 0 ticks (no New Year Eve session)"
+            ) if W53_EMPTY else " only"
 
 fmt = lambda n: f"{n:,}"
 
@@ -144,7 +155,7 @@ xauusd-tick-data-2023/
 │   ├── tick/
 │   │   ├── XAUUSD_2023_w01.csv.gz   ← week 1: 2023-01-01 .. 2023-01-07
 │   │   ├── ...                      ← one file per 7 days
-│   │   ├── XAUUSD_2023_w53.csv.gz   ← final (1-day) week: 2023-12-31
+│   │   ├── XAUUSD_2023_w53.csv.gz   {W53_LINE}
 │   │   └── XAUUSD_2023_wNN.meta.json← per-week stats sidecars
 │   └── daily/
 │       └── XAUUSD_2023_daily_ohlcv.csv  ← 2023 daily OHLCV (mid price)
@@ -258,6 +269,7 @@ Extra facts computed from the data:
 - Average density: ~{TOTAL/len(dates):,.0f} ticks per trading day (≈ {TOTAL/len(dates)/86400:.1f} ticks per second, around the clock).
 - Zero-tick weekdays in 2023 (market holidays): {ZERO_STR}. January 1 (a Sunday) produced no ticks at all; the year's first quote is on January 2, and {BD['date']} was the single most active session.
 - Average bid-ask spread across the year: **${AVG_SPREAD:.2f}** per ounce.
+{W53_FACT}
 - Daily OHLCV aggregates: [data/daily/XAUUSD_2023_daily_ohlcv.csv](data/daily/XAUUSD_2023_daily_ohlcv.csv).
 
 ## Data quality & verification
@@ -410,7 +422,7 @@ timestamp,ask,bid,ask_volume,bid_volume
 
 ## Files
 - data/tick/XAUUSD_2023_w01.csv.gz ... w{WEEKS:02d}.csv.gz — 7-day chunks of 2023
-  (w01 = 2023-01-01..07; w53 = 2023-12-31 only)
+  (w01 = 2023-01-01..07; w53 = 2023-12-31{W53_TAIL})
 - data/tick/XAUUSD_2023_wNN.meta.json — per-week stats (rows, OHLC, volumes)
 - data/daily/XAUUSD_2023_daily_ohlcv.csv — daily OHLCV (mid price), {len(dates)} rows
 - DATA_STATUS.json — coverage/totals/inventory (check this first)

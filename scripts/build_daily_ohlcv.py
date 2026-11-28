@@ -56,14 +56,17 @@ def file_entry(m):
 def year_summary(year, metas, days):
     total_rows = sum(m["rows"] for m in metas)
     total_bytes = sum(m["compressed_bytes"] for m in metas)
+    nonempty = [m for m in metas if m["rows"] > 0]
+    lows = [m["price_low"] for m in nonempty if m["price_low"] is not None]
+    highs = [m["price_high"] for m in nonempty if m["price_high"] is not None]
     weekdays = sum(1 for d in days if dt.date.fromisoformat(d).weekday() < 5)
     sundays = sum(1 for d in days if dt.date.fromisoformat(d).weekday() == 6)
     return {
         "coverage": {
             "from": metas[0]["date_from"],
             "to_exclusive": metas[-1]["date_to_exclusive"],
-            "first_tick_utc": metas[0]["first_tick_utc"],
-            "last_tick_utc": metas[-1]["last_tick_utc"],
+            "first_tick_utc": nonempty[0]["first_tick_utc"] if nonempty else None,
+            "last_tick_utc": nonempty[-1]["last_tick_utc"] if nonempty else None,
         },
         "totals": {
             "ticks": total_rows,
@@ -75,8 +78,8 @@ def year_summary(year, metas, days):
             "compressed_mb": round(total_bytes / 1e6, 1),
         },
         "price_range_usd_per_oz": {
-            "low": min(m["price_low"] for m in metas),
-            "high": max(m["price_high"] for m in metas),
+            "low": min(lows) if lows else None,
+            "high": max(highs) if highs else None,
         },
         "daily_ohlcv": f"data/daily/XAUUSD_{year}_daily_ohlcv.csv",
         "files": [file_entry(m) for m in metas],
@@ -126,8 +129,10 @@ def main():
         "coverage": {
             "from": metas[0]["date_from"],
             "to_exclusive": metas[-1]["date_to_exclusive"],
-            "first_tick_utc": metas[0]["first_tick_utc"],
-            "last_tick_utc": metas[-1]["last_tick_utc"],
+            "first_tick_utc": next((m["first_tick_utc"] for m in metas
+                                    if m["first_tick_utc"] is not None), None),
+            "last_tick_utc": next((m["last_tick_utc"] for m in reversed(metas)
+                                   if m["last_tick_utc"] is not None), None),
         },
         "totals": {
             "ticks": overall_ticks,
@@ -141,8 +146,10 @@ def main():
             "compressed_mb": round(overall_bytes / 1e6, 1),
         },
         "price_range_usd_per_oz": {
-            "low": min(y["price_range_usd_per_oz"]["low"] for y in years.values()),
-            "high": max(y["price_range_usd_per_oz"]["high"] for y in years.values()),
+            "low": min(y["price_range_usd_per_oz"]["low"] for y in years.values()
+                       if y["price_range_usd_per_oz"]["low"] is not None),
+            "high": max(y["price_range_usd_per_oz"]["high"] for y in years.values()
+                        if y["price_range_usd_per_oz"]["high"] is not None),
         },
         "years": years,
         "update_policy": f"final — calendar year {', '.join(sorted(years))} is complete; the dataset is immutable",

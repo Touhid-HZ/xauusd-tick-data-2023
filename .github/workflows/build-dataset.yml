@@ -1,9 +1,10 @@
 name: Build 2023 dataset
 
-# Downloads the complete 2023 XAUUSD tick year from Dukascopy's public feed,
-# builds daily OHLCV + DATA_STATUS.json + the overview chart, verifies every
-# row, commits everything to main, and publishes the one-click full-year zip
-# as a GitHub Release. Triggered manually (workflow_dispatch).
+# Downloads the complete 2023 XAUUSD tick year from Dukascopy's public feed
+# (datafeed.dukascopy.com — 100% real market data), commits the raw weekly
+# files immediately (so a later step can never lose the download), then
+# builds daily OHLCV + chart + README from the computed statistics, verifies
+# every row, and publishes the one-click full-year zip as a GitHub Release.
 
 on:
   workflow_dispatch: {}
@@ -11,8 +12,12 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: dataset-build
+  cancel-in-progress: false
+
 jobs:
-  build:
+  download:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -22,11 +27,42 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install requests
+        run: pip install requests
+
+      - name: Download all 53 weeks from Dukascopy (WAF-aware, resumable)
+        run: bash scripts/run_passes_ci.sh
+
+      - name: Commit raw weekly data immediately
+        run: |
+          git config user.name "Touhid-HZ"
+          git config user.email "tjrgame97@users.noreply.github.com"
+          git add data/tick
+          git commit -m "data: 53 weekly tick files from Dukascopy (raw)" || echo "nothing to commit"
+          git push
+
+      - name: Backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tick-data-2023
+          path: data/tick
+          retention-days: 14
+
+  build:
+    needs: download
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install dependencies
         run: pip install requests pandas matplotlib
-
-      - name: Download all 53 weeks (WAF-aware, resumable)
-        run: bash scripts/run_passes_ci.sh
 
       - name: Build daily OHLCV + DATA_STATUS.json + chart
         run: |
@@ -39,62 +75,16 @@ jobs:
       - name: Verify every row of every file
         run: python3 scripts/verify_data.py
 
-      - name: Print dataset summary (for the README)
-        run: |
-          python3 - <<'PY'
-          import glob, json
-          metas = [json.load(open(p)) for p in sorted(glob.glob("data/tick/*.meta.json"))]
-          metas.sort(key=lambda m: m["week_index"])
-          days = {}
-          for m in metas:
-              for d in m["days"]:
-                  days[d["date"]] = d
-          dates = sorted(days)
-          total = sum(m["rows"] for m in metas)
-          lo = min(m["price_low"] for m in metas)
-          hi = max(m["price_high"] for m in metas)
-          print(f"SUMMARY total_ticks={total} days={len(dates)} "
-                f"price_low={lo} price_high={hi} "
-                f"first={metas[0]['first_tick_utc']} last={metas[-1]['last_tick_utc']}")
-          bd = max(days.values(), key=lambda x: x["ticks"])
-          print(f"BUSIEST_DAY {bd['date']} {bd['ticks']}")
-          bw = max(metas, key=lambda m: m["rows"])
-          print(f"BUSIEST_WEEK w{bw['week_index']:02d} {bw['date_from']} {bw['rows']} "
-                f"{bw['compressed_bytes']}")
-          sp = sum(days[d]["avg_spread"] * days[d]["ticks"] for d in dates) / total
-          print(f"AVG_SPREAD {sp:.3f}")
-          months = {}
-          for d in dates:
-              months.setdefault(d[:7], []).append(days[d])
-          for mo in sorted(months):
-              ds = months[mo]
-              mt = sum(x["ticks"] for x in ds)
-              print(f"MONTH {mo} days={len(ds)} ticks={mt} "
-                    f"high={max(x['high'] for x in ds)} "
-                    f"low={min(x['low'] for x in ds)} "
-                    f"spread={sum(x['avg_spread']*x['ticks'] for x in ds)/mt:.3f}")
-          zero = [d for d in dates if d.endswith(('01-01','01-02'))]
-          import datetime as dt
-          alldays = set()
-          d0 = dt.date(2023,1,1)
-          while d0 < dt.date(2024,1,1):
-              if d0.weekday() < 5:
-                  alldays.add(d0.isoformat())
-              d0 += dt.timedelta(days=1)
-          print("ZERO_TICK_WEEKDAYS", sorted(alldays - set(dates)))
-          sizes = [m["compressed_bytes"] for m in metas]
-          print(f"SIZES min={min(sizes)} max={max(sizes)} total={sum(sizes)}")
-          o = days[dates[0]]; c = days[dates[-1]]
-          print(f"YEAR first_open={o['open']} last_close={c['close']} "
-                f"change_pct={c['close']/o['open']*100-100:.2f}")
-          PY
+      - name: Print dataset summary
+        run: python3 scripts/summary_2023.py
 
-      - name: Commit data + generated files
+      - name: Commit generated files
         run: |
           git config user.name "Touhid-HZ"
           git config user.email "tjrgame97@users.noreply.github.com"
+          git pull --rebase --no-edit || true
           git add data DATA_STATUS.json charts README.md llms.txt CITATION.cff
-          git commit -m "data: complete 2023 tick dataset (53 weeks, daily OHLCV, chart)" || echo "nothing to commit"
+          git commit -m "build: daily OHLCV, chart, README with computed stats" || echo "nothing to commit"
           git push
 
       - name: Build one-click full-year zip + create Release
@@ -104,7 +94,4 @@ jobs:
           ZIP="XAUUSD_tick_data_2023-01-01_2023-12-31.zip"
           zip -q -r "$ZIP" data DATA_STATUS.json data_dictionary.md README.md llms.txt CITATION.cff
           ls -la "$ZIP"
-          gh release create v2023.0 \
-            --title "XAUUSD tick data 2023 — complete year (one-click zip)" \
-            --notes "Complete tick-by-tick XAUUSD data for calendar year 2023 (Jan 1 - Dec 31). See the repository README for schema, statistics and usage. License: MIT (packaging); data originates from Dukascopy's public feed." \
-            "$ZIP" || echo "release step needs README present - retry manually"
+          gh release create v2023.0             --title "XAUUSD tick data 2023 — complete year (one-click zip)"             --notes "Complete tick-by-tick XAUUSD data for calendar year 2023 (Jan 1 - Dec 31), 100% real market data from Dukascopy's public feed. See the repository README for schema, statistics and usage. License: MIT (packaging); data originates from Dukascopy's public feed."             "$ZIP" || gh release upload v2023.0 "$ZIP" --clobber
